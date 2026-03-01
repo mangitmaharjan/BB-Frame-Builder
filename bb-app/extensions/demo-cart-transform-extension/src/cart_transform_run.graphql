@@ -1,0 +1,17 @@
+query CartTransformRunInput {
+  cart {
+    lines {
+      id
+      quantity
+      fake_qty: attribute(key: "__quantity") {
+        value
+      }
+      cost {
+        amountPerQuantity {
+          amount
+          currencyCode
+        }
+      }
+    }
+  }
+}

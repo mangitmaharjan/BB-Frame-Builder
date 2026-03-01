@@ -1,0 +1,171 @@
+<script> 
+    var FRAME_CONFIG = [];
+    {% for block in section.blocks %}
+        {%  liquid 
+            assign frame = block.settings.frame
+        %}
+        {% if frame and frame.available %}
+            FRAME_CONFIG.push({
+                id: {{ block.id | json }},
+                variantId: {{ frame.selected_or_first_available_variant.id | json }},
+                name: {{ block.settings.frame_name | json }},
+                thickness: {{ block.settings.thickness | default: 16 | json }},
+                type: {% if block.settings.frame_image != blank %}"image"{% else %}"color"{% endif %},
+
+                {% if block.settings.frame_image != blank %}
+                source: {{ block.settings.frame_image | image_url: width: 800 | json }},
+                slice: 100,
+                {% else %}
+                value: {{ block.settings.frame_color | default: "#e6c8a6" | json }},
+                {% endif %}
+
+                ratePerSqIn: {{ frame.selected_or_first_available_variant.price | divided_by: 100 | json }}
+            });
+        {% endif  %}
+    {%endfor %}
+</script>
+{{ 'frame-builder.css' | asset_url | stylesheet_tag }}
+<section class="section section--page-width" data-section-id="{{ section.id }}">
+    <form action="/cart/add" method="post" enctype="multipart/form-data" id="frame-form">
+        <div class="frame-customizer ">
+            <aside class="controls">
+                <div class="control-group">
+                    <div class="control-header">
+                        <label for="image-upload">Upload Artwork</label>
+                    </div>
+                    <input type="file" id="image-upload" accept="image/*" name="properties[Artwork File]">
+                </div>
+
+                <div class="control-group">
+                    <div class="control-header"><label>Frame Style</label></div>
+                    <div class="frame-selector-wrapper">
+                        <button type="button" class="scroll-btn hidden" id="scroll-left">&lt;</button>
+                        <div class="frame-selector" id="frame-selector"></div>
+                        <button type="button"  class="scroll-btn hidden" id="scroll-right">&gt;</button>
+                    </div>
+                </div>
+
+                <hr style="width: 100%; border: 0; border-top: 1px solid #eee;">
+
+                <div class="control-group">
+                    <div class="control-header">
+                        <label for="width">Width</label>
+                        <span id="width-val">16"</span>
+                    </div>
+                    <input class="slider" type="range" id="width" min="1" max="40" value="16" step="1">
+                </div>
+
+                <div class="control-group">
+                    <div class="control-header">
+                        <label for="height">Height</label>
+                        <span id="height-val">20"</span>
+                    </div>
+                    <input class="slider" type="range" id="height" min="1" max="40" value="20" step="1">
+                </div>
+
+                <div class="control-group">
+                    <div class="control-header">
+                        <label for="padding">Matte Padding</label>
+                        <span id="padding-val">2"</span>
+                    </div>
+                    <input class="slider" type="range" id="padding" min="0" max="6" value="2" step="0.5">
+                </div>
+
+                <hr style="width: 100%; border: 0; border-top: 1px solid #eee;">
+
+                <div class="control-group">
+                    <div class="control-header">
+                        <label for="zoom">Zoom</label>
+                        <span id="zoom-val">1.0x</span>
+                    </div>
+                    <input class="slider" type="range" id="zoom" min="1" max="3" value="1" step="0.1">
+                </div>
+
+                <div class="summary-box">
+                    <div class="summary-row">
+                        <span>Frame Material Needed:</span>
+                        <span id="qty-val">0" (Linear)</span>
+                    </div>
+                    <div class="summary-row">
+                        <span>Total Area:</span>
+                        <span id="area-val">0 sq in</span>
+                    </div>
+                    <div class="summary-row price-row">
+                        <span>Total Price:</span>
+                        <span id="price-val">$0.00</span>
+                    </div>
+                </div>
+                <input type="hidden" name="id" id="form-variant-id">
+                <input type="hidden" name="quantity" id="form-quantity" value="1">
+                <input type="hidden" name="properties[Dimensions]" id="form-dims">
+                <input type="hidden" name="properties[Frame Style]" id="form-style">
+                <input type="hidden" name="properties[Padding]" id="form-padding">
+                <input type="hidden" name="properties[Zoom]" id="form-zoom">
+                <input 
+                    type="file"
+                    name="properties[Preview Image]"
+                    accept="image/*"
+                    style="display:none;" 
+                    id="preview-upload">
+                <div class="cart-actions" style="margin-top: 20px; display: flex; gap: 10px;">
+                    <input 
+                        type="hidden" 
+                        name="properties[__quantity]"
+                        id="cart-qty-hidden"
+                        style="width: 60px; padding: 10px; border: 1px solid #ddd; border-radius: 4px;">
+                    <button id="real-add-to-cart" class="button button--primary" style="flex: 1; cursor: pointer; padding: 12px; background: #111; color: #fff; border: none; border-radius: 4px; font-weight: bold;">
+                        Add to Cart
+                    </button>
+                </div>
+                <div id="cart-message" style="margin-top: 10px; font-size: 0.85rem; display: none;"></div>
+            </aside>
+
+            <main class="preview-container">
+                <div class="instruction">Drag image to reposition</div>
+                <div id="frame" class="frame-wrapper">
+                <img id="preview-image" src="" alt="Artwork" draggable="false">
+                </div>
+            </main>
+
+            <div class="debug-panel">
+                <p>Debug Info</p>
+                <p>Status: <span id="debug-status" class="status-badge status-idle">Idle</span></p>
+                <p>Completed Loads: <span id="debug-loads">0</span></p>
+                <p>Latest Render URL: <span id="debug-url">N/A</span></p>
+            </div>
+        </div>
+    </form>
+</section>
+
+{{ 'frame-builder.js' | asset_url | script_tag }}
+{% schema %}
+{
+  "name": "Frame Customizer",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "Section Title",
+      "default": "Custom Frame Builder"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "frame_style",
+      "name": "Frame Style",
+      "settings": [
+        { "type": "text", "id": "frame_name", "label": "Frame Name", "default": "Oak" },
+        { "type": "number", "id": "thickness", "label": "Frame Thickness (px)", "default": 15 },
+        { "type": "color", "id": "frame_color", "label": "Frame Color", "default": "#e6c8a6" },
+        { "type": "image_picker", "id": "frame_image", "label": "Frame Texture (Optional)" },
+        {
+            "type": "product",
+            "id": "frame",
+            "label": "Frame"
+        }
+      ]
+    }
+  ],
+  "presets": [{ "name": "Frame Customizer" }]
+}
+{% endschema %}
